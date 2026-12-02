@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+#include "rk3576-u-boot.dtsi"
+
+/*
+ * Try microSD first for the FIT payload, then the boot device the SPL itself
+ * was loaded from, then eMMC.
+ */
+/ {
+	chosen {
+		u-boot,spl-boot-order = &sdmmc, "same-as-spl", &sdhci;
+	};
+};

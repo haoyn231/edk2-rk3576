@@ -32,6 +32,8 @@ SMALLEST = {
     # TaishanPi 3M, 32 GB (also 64 and 128 GB).  No 32 GB board has been read;
     # 61071360 sectors is the smallest 32 GB user area among common parts.
     "tspi3m": 31268536320,
+    # 100ASK DShanPi A1, 32 GB+ eMMC; same 32 GB floor.
+    "dshanpia1": 31268536320,
 }
 
 # The firmware region every eMMC image starts with: sector 64 to 131071

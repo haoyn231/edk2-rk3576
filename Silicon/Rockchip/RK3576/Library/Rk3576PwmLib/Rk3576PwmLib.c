@@ -30,18 +30,26 @@
 #include <Soc.h>
 
 /*
- * PWM2 channel n lives at 0x2ADE0000 + n * 0x1000, one 4 KiB instance per
- * channel: [D] pwm2_8ch_0: pwm@2ade0000 (rk3576.dtsi:6144) through
- * pwm2_8ch_7: pwm@2ade7000 (:6242); [M]:2110-2112 has the same addresses.
+ * PWM1 channel n lives at 0x2ADD0000 + n * 0x1000 (6 channels, 0..5);
+ * PWM2 channel n lives at 0x2ADE0000 + n * 0x1000 (8 channels, 0..7):
+ * [D] pwm1_6ch_0: pwm@2add0000 through pwm1_6ch_5, pwm2_8ch_0: pwm@2ade0000
+ * through pwm2_8ch_7.
  */
+#define PWM1_BASE           0x2ADD0000UL
+#define PWM1_CHANNEL_COUNT  6
 #define PWM2_BASE           0x2ADE0000UL
 #define PWM2_CHANNEL_COUNT  8
 #define PWM_CHANNEL_STRIDE  0x1000UL
 
 /*
- * PWM2 clocks, all in the main CRU at 0x27200000 ([D] cru: clock-controller@
+ * PWM1 / PWM2 clocks, all in the main CRU at 0x27200000 ([D] cru: clock-controller@
  * 27200000, rk3576.dtsi:2265).  CLKSEL_CON(x) = 0x300 + 4x and
  * CLKGATE_CON(x) = 0x800 + 4x ([C] clk.h:546-547), as Soc.h defines them.
+ *
+ *   PCLK_PWM1  gate CLKGATE_CON(16) bit 10                 [C] clk-rk3576.c:724
+ *   CLK_PWM1   mux  CLKSEL_CON(71) bits [9:8], parents
+ *              { 100M, 50M, xin24m }                       [C] clk-rk3576.c:726
+ *              gate CLKGATE_CON(16) bit 11
  *
  *   PCLK_PWM2  gate CLKGATE_CON(20) bit 4                  [C] clk-rk3576.c:825-826
  *   CLK_PWM2   mux  CLKSEL_CON(74) bits [7:6], parents
@@ -53,13 +61,20 @@
  * from the CRU, so this is not hidden from them.  Rockchip CRU registers take
  * a write mask in the upper 16 bits, and a gate bit of 1 means gated.
  */
+#define PWM1_CLKSEL_CON      71
+#define PWM1_CLK_MUX_SHIFT   8
+#define PWM1_CLK_MUX_XIN24M  2U
+#define PWM1_CLKGATE_CON     16
+#define PCLK_PWM1_GATE_BIT   10
+#define CLK_PWM1_GATE_BIT    11
+
 #define PWM2_CLKSEL_CON      74
 #define PWM2_CLK_MUX_SHIFT   6
 #define PWM2_CLK_MUX_XIN24M  2U
 #define PWM2_CLKGATE_CON     20
 #define PCLK_PWM2_GATE_BIT   4
 #define CLK_PWM2_GATE_BIT    5
-#define PWM2_CLK_HZ          24000000ULL
+#define PWM_CLK_HZ           24000000ULL
 
 /*
  * Per-channel registers.  All of them take a write mask in bits [31:16]
@@ -132,7 +147,11 @@ Rk3576PwmStart (
   UINT64  DutyCycles;
   UINT32  Ctrl;
 
-  if ((Controller != 2) || (Channel >= PWM2_CHANNEL_COUNT)) {
+  if ((Controller == 1) && (Channel < PWM1_CHANNEL_COUNT)) {
+    Base = PWM1_BASE + Channel * PWM_CHANNEL_STRIDE;
+  } else if ((Controller == 2) && (Channel < PWM2_CHANNEL_COUNT)) {
+    Base = PWM2_BASE + Channel * PWM_CHANNEL_STRIDE;
+  } else {
     DEBUG ((DEBUG_ERROR, "Rk3576PwmStart: PWM%u channel %u is not implemented\n", Controller, Channel));
     return EFI_UNSUPPORTED;
   }
@@ -141,32 +160,42 @@ Rk3576PwmStart (
     return EFI_INVALID_PARAMETER;
   }
 
-  PeriodCycles = (PWM2_CLK_HZ * PeriodNs + 500000000ULL) / 1000000000ULL;
-  DutyCycles   = (PWM2_CLK_HZ * DutyNs + 500000000ULL) / 1000000000ULL;
+  PeriodCycles = (PWM_CLK_HZ * PeriodNs + 500000000ULL) / 1000000000ULL;
+  DutyCycles   = (PWM_CLK_HZ * DutyNs + 500000000ULL) / 1000000000ULL;
   if ((PeriodCycles == 0) || (PeriodCycles > MAX_UINT32)) {
     return EFI_INVALID_PARAMETER;
   }
 
-  Base = PWM2_BASE + Channel * PWM_CHANNEL_STRIDE;
-
-  /* CLK_PWM2 from xin24m, then open PCLK_PWM2 and CLK_PWM2. */
-  MmioWrite32 (
-    CRU_CLKSEL_CON (PWM2_CLKSEL_CON),
-    HIWORD (0x3U << PWM2_CLK_MUX_SHIFT, PWM2_CLK_MUX_XIN24M << PWM2_CLK_MUX_SHIFT)
-    );
-  MmioWrite32 (
-    CRU_CLKGATE_CON (PWM2_CLKGATE_CON),
-    HIWORD ((1U << PCLK_PWM2_GATE_BIT) | (1U << CLK_PWM2_GATE_BIT), 0)
-    );
+  /* Select xin24m and ungate PCLK + CLK for the controller. */
+  if (Controller == 1) {
+    MmioWrite32 (
+      CRU_CLKSEL_CON (PWM1_CLKSEL_CON),
+      HIWORD (0x3U << PWM1_CLK_MUX_SHIFT, PWM1_CLK_MUX_XIN24M << PWM1_CLK_MUX_SHIFT)
+      );
+    MmioWrite32 (
+      CRU_CLKGATE_CON (PWM1_CLKGATE_CON),
+      HIWORD ((1U << PCLK_PWM1_GATE_BIT) | (1U << CLK_PWM1_GATE_BIT), 0)
+      );
+  } else {
+    MmioWrite32 (
+      CRU_CLKSEL_CON (PWM2_CLKSEL_CON),
+      HIWORD (0x3U << PWM2_CLK_MUX_SHIFT, PWM2_CLK_MUX_XIN24M << PWM2_CLK_MUX_SHIFT)
+      );
+    MmioWrite32 (
+      CRU_CLKGATE_CON (PWM2_CLKGATE_CON),
+      HIWORD ((1U << PCLK_PWM2_GATE_BIT) | (1U << CLK_PWM2_GATE_BIT), 0)
+      );
+  }
 
   /*
-   * Read only after PCLK_PWM2 is open.  A wrong base would show up here as a
+   * Read only after PCLK is open.  A wrong base would show up here as a
    * major version other than 4 or a channel index other than ours.
    */
   Version = MmioRead32 (Base + PWM_VERSION);
   DEBUG ((
     DEBUG_INFO,
-    "Rk3576PwmStart: PWM2 ch%u @ 0x%lx VERSION 0x%08x (major %u, channel %u)\n",
+    "Rk3576PwmStart: PWM%u ch%u @ 0x%lx VERSION 0x%08x (major %u, channel %u)\n",
+    Controller,
     Channel,
     (UINT64)Base,
     Version,
@@ -214,7 +243,8 @@ Rk3576PwmStart (
   {
     DEBUG ((
       DEBUG_ERROR,
-      "Rk3576PwmStart: PWM2 ch%u did not stay enabled (ENABLE 0x%08x)\n",
+      "Rk3576PwmStart: PWM%u ch%u did not stay enabled (ENABLE 0x%08x)\n",
+      Controller,
       Channel,
       MmioRead32 (Base + PWM_ENABLE)
       ));
@@ -223,7 +253,8 @@ Rk3576PwmStart (
 
   DEBUG ((
     DEBUG_INFO,
-    "Rk3576PwmStart: PWM2 ch%u running, period %lu duty %lu cycles at 24 MHz%a\n",
+    "Rk3576PwmStart: PWM%u ch%u running, period %lu duty %lu cycles at 24 MHz%a\n",
+    Controller,
     Channel,
     PeriodCycles,
     DutyCycles,

@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * 100ASK DShanPi A1: UEFI mainline FDT wrapper.
+ *
+ * Extends rk3576-100ask-dshanpi-a1.dts with any UEFI-specific adjustments.
+ *
+ * Copyright (c) 2026, 100ASK DShanPi A1 EDK2 Port
+ */
+
+#include "rk3576-100ask-dshanpi-a1.dts"
+
+&vcc5v0_host {
+	regulator-always-on;
+	regulator-boot-on;
+};
