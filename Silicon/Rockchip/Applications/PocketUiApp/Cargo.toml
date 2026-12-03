@@ -1,0 +1,24 @@
+[package]
+name = "pocket-ui-app"
+version = "0.1.0"
+edition = "2021"
+description = "PocketJS UEFI Control Center for edk2-rk3576 (100ASK DShanPi A1 & RK3576 boards)"
+license = "BSD-2-Clause-Patent"
+
+[lib]
+name = "pocket_ui_app"
+crate-type = ["staticlib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+pocketjs-core = { path = "../../../../third_party/pocketjs/engine/core", default-features = false }
+pocket-raster = { path = "../../../../third_party/pocketjs/engine/raster", default-features = false }
+pocket-spec = { path = "../../../../third_party/pocketjs/engine/spec", default-features = false }
+pocket-drivers = { path = "../../../../third_party/pocketjs/engine/drivers", default-features = false }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

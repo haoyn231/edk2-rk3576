@@ -249,6 +249,16 @@
   # Set the clock from NTP at boot, in the background
   #
   INF Silicon/Rockchip/Drivers/NetworkTimeSyncDxe/NetworkTimeSyncDxe.inf
+
+!ifndef RK_MCP_SERVER_ENABLE
+  DEFINE RK_MCP_SERVER_ENABLE = TRUE
+!endif
+!if $(RK_MCP_SERVER_ENABLE) == TRUE
+  #
+  # Native MCP Streamable HTTP Server for remote agent control
+  #
+  INF Silicon/Rockchip/Drivers/McpServerDxe/McpServerDxe.inf
+!endif
 !endif
 
   #
@@ -301,6 +311,14 @@
 
   # Reset All Settings (front page entry and F9)
   INF Silicon/Rockchip/Applications/FullReset/FullReset.inf
+
+!ifndef RK_POCKET_UI_ENABLE
+  DEFINE RK_POCKET_UI_ENABLE = TRUE
+!endif
+!if $(RK_DISPLAY_ENABLE) == TRUE && $(RK_POCKET_UI_ENABLE) == TRUE
+  # PocketJS UEFI Control Center (F6 hotkey & Boot Manager entry)
+  INF Silicon/Rockchip/Applications/PocketUiApp/PocketUiApp.inf
+!endif
 
 !if $(RK_ARMBIAN_ONCE_ENABLE) == TRUE
   # Armbian (U-Boot): one boot of Armbian's own U-Boot, through the SPL

@@ -105,7 +105,9 @@ BlockSize          = 0x40
 # the ROCK 4D 52KB over 15MB (it was 98% full).  A runtime driver takes 256KB
 # here because its sections are 64KB aligned.  Free space is 0xFF and costs
 # next to nothing in the compressed BL33_AP_UEFI.Fv.
-NumBlocks          = 0x40000   # 16MB FVMAIN (was 15MB, before that 14.125MB for the display stack)
+# 18MB since adding McpServerDxe + PocketUiApp (PocketJS UEFI Control Center).
+# Free space is 0xFF and costs next to nothing in the compressed BL33_AP_UEFI.Fv.
+NumBlocks          = 0x48000   # 18MB FVMAIN (was 16MB)
 FvAlignment        = 8         # FV alignment and FV attributes setting.
 ERASE_POLARITY     = 1
 MEMORY_MAPPED      = TRUE

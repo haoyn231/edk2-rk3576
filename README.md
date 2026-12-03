@@ -58,6 +58,7 @@ Serial console: 1500000 8N1.
 
 Firmware features (Chinese menus, screenshots, debug report, Reset All
 Settings, NTP clock, on-screen keyboard): [firmware menus](docs/firmware-menus.md).
+PocketJS Control Center & Native MCP Server (`F6` UI + port `8765`): [pocketjs-mcp](docs/pocketjs-mcp.md).
 Pictures: [gallery](docs/gallery.md).
 
 ## Related projects

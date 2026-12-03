@@ -104,6 +104,7 @@
   gRockchipMaskromResetFileGuid
   gRockchipFullResetFileGuid
   gRockchipArmbianOnceFileGuid
+  gRockchipPocketUiAppFileGuid
   gRK3576DxeFormSetGuid
   gRockchipBootSettingsFormSetGuid
   gEfiIfrTianoGuid

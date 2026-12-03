@@ -1,0 +1,70 @@
+## @file
+#
+#  Native EDK2 TCP4/HTTP MCP (Model Context Protocol) Server DXE Driver.
+#
+#  Copyright (c) 2026, edk2-rk3576 contributors.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = McpServerDxe
+  FILE_GUID                      = 4e7b2c19-8a31-4f56-9d04-6b2e9c1a7f38
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 0.1
+  ENTRY_POINT                    = McpServerDxeEntryPoint
+
+[Sources]
+  McpProtocol.h
+  McpProtocol.c
+  McpUefiBackend.h
+  McpUefiBackend.c
+  McpServerDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  NetworkPkg/NetworkPkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  DevicePathLib
+  HiiLib
+  MemoryAllocationLib
+  NetLib
+  PcdLib
+  PrintLib
+  UefiBootManagerLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiHiiConfigRoutingProtocolGuid
+  gEfiHiiDatabaseProtocolGuid
+  gEfiIp4Config2ProtocolGuid
+  gEfiSmbiosProtocolGuid
+  gEfiTcp4ProtocolGuid
+  gEfiTcp4ServiceBindingProtocolGuid
+  gRockchipMcpServerProtocolGuid
+
+[Guids]
+  gEfiEventExitBootServicesGuid
+  gEfiGlobalVariableGuid
+  gRockchipEventPlatformBmDevicesConnectedGuid
+
+[Pcd]
+  gRockchipTokenSpaceGuid.PcdMcpServerEnable
+  gRockchipTokenSpaceGuid.PcdMcpServerPort
+  gRockchipTokenSpaceGuid.PcdPlatformName
+  gRockchipTokenSpaceGuid.PcdPlatformVendorName
+  gRockchipTokenSpaceGuid.PcdFamilyName
+
+[Depex]
+  TRUE

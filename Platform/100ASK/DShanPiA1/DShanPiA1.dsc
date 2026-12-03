@@ -97,6 +97,10 @@
   # Boot option "Armbian (U-Boot)" via scripts/build-spl.sh
   DEFINE RK_ARMBIAN_ONCE_ENABLE  = TRUE
 
+  # PocketJS UEFI Control Center & native MCP Streamable HTTP Server
+  DEFINE RK_POCKET_UI_ENABLE     = TRUE
+  DEFINE RK_MCP_SERVER_ENABLE    = TRUE
+
 !include Silicon/Rockchip/RK3576/RK3576Base.dsc.inc
 
 ################################################################################
@@ -186,6 +190,12 @@
   gRK3576TokenSpaceGuid.PcdGpuRailReport|TRUE
   gRK3576TokenSpaceGuid.PcdGpuRail775Supported|TRUE
   gRK3576TokenSpaceGuid.PcdGpuRail775Default|1
+
+  # Enable IPv4 network stack by default so MCP Server is reachable over LAN
+  gRockchipTokenSpaceGuid.PcdNetworkStackEnabledDefault|TRUE
+  gRockchipTokenSpaceGuid.PcdNetworkStackIpv4EnabledDefault|TRUE
+  gRockchipTokenSpaceGuid.PcdMcpServerEnable|TRUE
+  gRockchipTokenSpaceGuid.PcdMcpServerPort|8765
 
 ################################################################################
 [Components.common]

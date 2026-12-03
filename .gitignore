@@ -2,6 +2,7 @@
 /Build/
 /Conf/
 /out/
+/Silicon/Rockchip/Applications/PocketUiApp/target/
 
 # Upstream trees fetched by scripts/setup-host.sh
 /third_party/*

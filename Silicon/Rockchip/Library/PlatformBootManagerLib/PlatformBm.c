@@ -932,6 +932,7 @@ PlatformRegisterOptionsAndKeys (
   EFI_INPUT_KEY                 Esc;
   EFI_INPUT_KEY                 F1;
   EFI_INPUT_KEY                 F4;
+  EFI_INPUT_KEY                 F6;
   EFI_INPUT_KEY                 F9;
   EFI_BOOT_MANAGER_LOAD_OPTION  BootOption;
 
@@ -998,6 +999,16 @@ PlatformRegisterOptionsAndKeys (
   F9.ScanCode    = SCAN_F9;
   F9.UnicodeChar = CHAR_NULL;
   PlatformRegisterFvBootOption (&gRockchipFullResetFileGuid, L"Reset All Settings", 0, &F9);
+
+  //
+  // Register PocketJS Control Center (F6 hotkey & Boot Manager entry).
+  // Classic HII Setup (UiApp) remains on F2 / Esc as fallback.
+  //
+  if (PlatformFvHasFile (&gRockchipPocketUiAppFileGuid)) {
+    F6.ScanCode    = SCAN_F6;
+    F6.UnicodeChar = CHAR_NULL;
+    PlatformRegisterFvBootOption (&gRockchipPocketUiAppFileGuid, L"PocketJS Control Center", 0, &F6);
+  }
 
   //
   // "Armbian (U-Boot)" is not registered here: it depends on the disks,

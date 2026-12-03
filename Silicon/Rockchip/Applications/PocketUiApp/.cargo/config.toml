@@ -1,0 +1,5 @@
+[target.aarch64-unknown-uefi]
+rustflags = ["-C", "link-arg=/FILEALIGN:4096"]
+
+[target.aarch64-unknown-none]
+rustflags = ["-C", "target-feature=+strict-align", "-C", "force-unwind-tables=no"]

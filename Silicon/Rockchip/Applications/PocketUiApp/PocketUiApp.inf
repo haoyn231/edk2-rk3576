@@ -1,0 +1,54 @@
+## @file
+#
+#  PocketJS UEFI Control Center Application (EDK2 C entry + Rust no_std
+#  PocketJS core static library).
+#
+#  Copyright (c) 2026, edk2-rk3576 contributors.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = PocketUiApp
+  FILE_GUID                      = 8c9d4e21-3f5a-4b78-a1c2-5e7f901234ab
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 0.1
+  ENTRY_POINT                    = PocketUiAppMain
+
+[Sources]
+  PocketUiEntry.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+
+[LibraryClasses]
+  ArmLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  PrintLib
+  UefiApplicationEntryPoint
+  UefiBootManagerLib
+  UefiBootServicesTableLib
+  UefiLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid
+  gRockchipMcpServerProtocolGuid
+
+[Guids]
+  gEfiGlobalVariableGuid
+
+[Pcd]
+  gRockchipTokenSpaceGuid.PcdPlatformName
+
+[BuildOptions]
+  GCC:*_*_AARCH64_DLINK2_FLAGS = $(WORKSPACE)/Silicon/Rockchip/Applications/PocketUiApp/Binaries/AARCH64/libpocket_ui_app.a
