@@ -1,0 +1,56 @@
+/** @file
+ *
+ *  UEFI Setup HII FormSet for Native MCP HTTP Server Configuration.
+ *
+ *  Copyright (c) 2026, edk2-rk3576 contributors.
+ *
+ *  SPDX-License-Identifier: BSD-2-Clause-Patent
+ *
+ **/
+
+#include <Uefi/UefiMultiPhase.h>
+#include <Guid/HiiPlatformSetupFormset.h>
+
+#include "McpServerHii.h"
+
+formset
+  guid      = MCP_SERVER_FORMSET_GUID,
+  title     = STRING_TOKEN(STR_MCP_FORM_SET_TITLE),
+  help      = STRING_TOKEN(STR_MCP_FORM_SET_HELP),
+  classguid = EFI_HII_PLATFORM_SETUP_FORMSET_GUID,
+
+  efivarstore MCP_SERVER_CONFIG_VARSTORE_DATA,
+    attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+    name  = McpServerConfig,
+    guid  = MCP_SERVER_FORMSET_GUID;
+
+  form formid = 1,
+    title  = STRING_TOKEN(STR_MCP_FORM_SET_TITLE);
+
+    checkbox varid = McpServerConfig.Enabled,
+      prompt      = STRING_TOKEN(STR_MCP_ENABLE_PROMPT),
+      help        = STRING_TOKEN(STR_MCP_ENABLE_HELP),
+      flags       = RESET_REQUIRED,
+      default     = 1,
+    endcheckbox;
+
+    grayoutif ideqval McpServerConfig.Enabled == 0;
+      checkbox varid = McpServerConfig.AutoDhcp,
+        prompt      = STRING_TOKEN(STR_MCP_AUTO_DHCP_PROMPT),
+        help        = STRING_TOKEN(STR_MCP_AUTO_DHCP_HELP),
+        flags       = RESET_REQUIRED,
+        default     = 1,
+      endcheckbox;
+
+      numeric varid = McpServerConfig.Port,
+        prompt      = STRING_TOKEN(STR_MCP_PORT_PROMPT),
+        help        = STRING_TOKEN(STR_MCP_PORT_HELP),
+        flags       = DISPLAY_UINT_DEC | RESET_REQUIRED,
+        minimum     = 1024,
+        maximum     = 65535,
+        step        = 1,
+        default     = 8765,
+      endnumeric;
+    endif;
+  endform;
+endformset;

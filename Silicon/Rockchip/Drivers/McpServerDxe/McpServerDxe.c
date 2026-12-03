@@ -22,12 +22,15 @@
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
+#include <Library/DevicePathLib.h>
+#include <Library/HiiLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/NetLib.h>
 #include <Library/PcdLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/UefiRuntimeServicesTableLib.h>
 #include <Protocol/Ip4Config2.h>
 #include <Protocol/McpServer.h>
 #include <Protocol/ServiceBinding.h>
@@ -35,9 +38,40 @@
 #include <Protocol/Tcp4.h>
 
 #include "McpProtocol.h"
+#include "McpServerHii.h"
 #include "McpUefiBackend.h"
 
-#define MCP_TICK_INTERVAL_100NS  (50 * 10000)  // 50 ms
+extern UINT8  McpServerHiiBin[];
+extern UINT8  McpServerDxeStrings[];
+
+typedef struct {
+  VENDOR_DEVICE_PATH          VendorDevicePath;
+  EFI_DEVICE_PATH_PROTOCOL    End;
+} MCP_HII_VENDOR_DEVICE_PATH;
+
+STATIC MCP_HII_VENDOR_DEVICE_PATH  mMcpVendorDevicePath = {
+  {
+    {
+      HARDWARE_DEVICE_PATH,
+      HW_VENDOR_DP,
+      {
+        (UINT8)(sizeof (VENDOR_DEVICE_PATH)),
+        (UINT8)((sizeof (VENDOR_DEVICE_PATH)) >> 8)
+      }
+    },
+    MCP_SERVER_FORMSET_GUID
+  },
+  {
+    END_DEVICE_PATH_TYPE,
+    END_ENTIRE_DEVICE_PATH_SUBTYPE,
+    {
+      (UINT8)(END_DEVICE_PATH_LENGTH),
+      (UINT8)((END_DEVICE_PATH_LENGTH) >> 8)
+    }
+  }
+};
+
+#define MCP_TICK_INTERVAL_100NS  (10 * 10000)  // 10 ms
 #define MCP_RX_CHUNK_SIZE        2048
 
 typedef enum {
@@ -79,6 +113,12 @@ typedef struct {
   UINTN                            RespLen;
 
   EFI_TCP4_CLOSE_TOKEN             CloseToken;
+
+  BOOLEAN                          AutoDhcp;
+  UINT32                           DhcpRetryTicks;
+  UINT32                           DhcpAttempts;
+  MCP_RESET_MODE                   PendingReset;
+  UINT32                           ResetCountdownTicks;
 } MCP_SERVER_PRIVATE;
 
 STATIC MCP_SERVER_PRIVATE  mMcp;
@@ -387,6 +427,83 @@ McpFindConfiguredNic (
 }
 
 STATIC
+VOID
+McpTriggerAutoDhcp (
+  VOID
+  )
+{
+  EFI_STATUS  Status;
+  EFI_HANDLE  *Handles = NULL;
+  UINTN       Count = 0;
+  UINTN       Index;
+
+  if (!mMcp.AutoDhcp || (mMcp.DhcpAttempts >= 6)) {
+    return;
+  }
+
+  if (mMcp.DhcpRetryTicks > 0) {
+    mMcp.DhcpRetryTicks--;
+    return;
+  }
+
+  Status = gBS->LocateHandleBuffer (
+                  ByProtocol,
+                  &gEfiIp4Config2ProtocolGuid,
+                  NULL,
+                  &Count,
+                  &Handles
+                  );
+  if (EFI_ERROR (Status) || (Count == 0)) {
+    return;
+  }
+
+  for (Index = 0; Index < Count; Index++) {
+    EFI_IP4_CONFIG2_PROTOCOL  *Ip4Cfg = NULL;
+    EFI_IP4_CONFIG2_POLICY    Policy = Ip4Config2PolicyDhcp;
+    if (!EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiIp4Config2ProtocolGuid, (VOID **)&Ip4Cfg)) && (Ip4Cfg != NULL)) {
+      Ip4Cfg->SetData (Ip4Cfg, Ip4Config2DataTypePolicy, sizeof (Policy), &Policy);
+    }
+  }
+
+  FreePool (Handles);
+  mMcp.DhcpAttempts++;
+  mMcp.DhcpRetryTicks = 1000; /* 10s at 10ms tick */
+  DEBUG ((DEBUG_INFO, "McpServerDxe: auto-DHCP triggered (attempt %u)\n", mMcp.DhcpAttempts));
+}
+
+STATIC
+VOID
+McpExecutePendingReset (
+  VOID
+  )
+{
+  MCP_RESET_MODE  Mode = mMcp.PendingReset;
+
+  mMcp.PendingReset = McpResetNone;
+  if (Mode == McpResetMaskrom) {
+    CONST CHAR16  *ResetStr = L"MASKROM";
+    UINTN         StrSizeBytes = StrSize (ResetStr);
+    UINTN         TotalSize = StrSizeBytes + sizeof (EFI_GUID);
+    VOID          *ResetData = AllocateZeroPool (TotalSize);
+    if (ResetData != NULL) {
+      CopyMem (ResetData, ResetStr, StrSizeBytes);
+      CopyGuid ((EFI_GUID *)((UINT8 *)ResetData + StrSizeBytes), &gRockchipResetTypeMaskromGuid);
+      gRT->ResetSystem (EfiResetPlatformSpecific, EFI_SUCCESS, TotalSize, ResetData);
+      FreePool (ResetData);
+    }
+    return;
+  }
+
+  if (Mode == McpResetCold) {
+    gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
+  } else if (Mode == McpResetWarm) {
+    gRT->ResetSystem (EfiResetWarm, EFI_SUCCESS, 0, NULL);
+  } else if (Mode == McpResetShutdown) {
+    gRT->ResetSystem (EfiResetShutdown, EFI_SUCCESS, 0, NULL);
+  }
+}
+
+STATIC
 EFI_STATUS
 McpTryStartListener (
   VOID
@@ -400,8 +517,9 @@ McpTryStartListener (
   CHAR8                 Msg[128];
 
   if (!McpFindConfiguredNic (&NicHandle, &IpAddr, &NetMask)) {
+    McpTriggerAutoDhcp ();
     mMcp.Status.State = McpServerStateWaitingIp;
-    McpSetStatusMsg ("Waiting for NIC IPv4 address (DHCP/static)");
+    McpSetStatusMsg (mMcp.AutoDhcp ? "Requesting IPv4 address via DHCP..." : "Waiting for NIC IPv4 address (DHCP/static)");
     return EFI_NOT_READY;
   }
 
@@ -514,8 +632,19 @@ McpPollTimerCallback (
     mMcp.ClientTcp->Poll (mMcp.ClientTcp);
   }
 
-  /* 1. Check pending Accept */
-  if (mMcp.AcceptPending && (mMcp.ListenToken.CompletionToken.Status != EFI_NOT_READY)) {
+  /* 1. Check active client transmit first so rapid sequential requests don't collide */
+  if ((mMcp.ConnState == McpConnSending) && (mMcp.TxToken.CompletionToken.Status != EFI_NOT_READY)) {
+    McpCloseClientImmediate ();
+    if ((mMcp.PendingReset != McpResetNone) && (mMcp.ResetCountdownTicks == 0)) {
+      mMcp.ResetCountdownTicks = 15; /* ~150ms for TCP FIN/ACK flush */
+    }
+  }
+
+  /* 2. Check pending Accept (wait while busy instead of dropping rapid requests) */
+  if ((mMcp.ConnState == McpConnIdle) &&
+      mMcp.AcceptPending &&
+      (mMcp.ListenToken.CompletionToken.Status != EFI_NOT_READY))
+  {
     EFI_STATUS  AcceptStatus = mMcp.ListenToken.CompletionToken.Status;
     EFI_HANDLE  NewChild     = mMcp.ListenToken.NewChildHandle;
 
@@ -524,35 +653,30 @@ McpPollTimerCallback (
     mMcp.AcceptPending                     = FALSE;
 
     if (!EFI_ERROR (AcceptStatus) && (NewChild != NULL)) {
-      if (mMcp.ConnState != McpConnIdle) {
-        /* Only one active client at a time; drop overlapping connection cleanly. */
-        mMcp.Tcp4Sb->DestroyChild (mMcp.Tcp4Sb, NewChild);
-      } else {
-        Status = gBS->OpenProtocol (
-                        NewChild,
-                        &gEfiTcp4ProtocolGuid,
-                        (VOID **)&mMcp.ClientTcp,
-                        gImageHandle,
-                        mMcp.NicHandle,
-                        EFI_OPEN_PROTOCOL_BY_DRIVER
-                        );
-        if (!EFI_ERROR (Status) && (mMcp.ClientTcp != NULL)) {
-          mMcp.ClientHandle             = NewChild;
-          mMcp.ReqLen                   = 0;
-          mMcp.Status.ActiveConnections = 1;
-          if (EFI_ERROR (McpQueueReceive ())) {
-            McpCloseClientImmediate ();
-          }
-        } else {
-          mMcp.Tcp4Sb->DestroyChild (mMcp.Tcp4Sb, NewChild);
+      Status = gBS->OpenProtocol (
+                      NewChild,
+                      &gEfiTcp4ProtocolGuid,
+                      (VOID **)&mMcp.ClientTcp,
+                      gImageHandle,
+                      mMcp.NicHandle,
+                      EFI_OPEN_PROTOCOL_BY_DRIVER
+                      );
+      if (!EFI_ERROR (Status) && (mMcp.ClientTcp != NULL)) {
+        mMcp.ClientHandle             = NewChild;
+        mMcp.ReqLen                   = 0;
+        mMcp.Status.ActiveConnections = 1;
+        if (EFI_ERROR (McpQueueReceive ())) {
+          McpCloseClientImmediate ();
         }
+      } else {
+        mMcp.Tcp4Sb->DestroyChild (mMcp.Tcp4Sb, NewChild);
       }
     }
 
     McpQueueAccept ();
   }
 
-  /* 2. Check active client receive */
+  /* 3. Check active client receive */
   if ((mMcp.ConnState == McpConnReceiving) && (mMcp.RxToken.CompletionToken.Status != EFI_NOT_READY)) {
     EFI_STATUS  RxStatus = mMcp.RxToken.CompletionToken.Status;
     UINT32      Got      = mMcp.RxData.FragmentTable[0].FragmentLength;
@@ -591,9 +715,13 @@ McpPollTimerCallback (
     }
   }
 
-  /* 3. Check active client transmit */
-  if ((mMcp.ConnState == McpConnSending) && (mMcp.TxToken.CompletionToken.Status != EFI_NOT_READY)) {
-    McpCloseClientImmediate ();
+  /* 4. Execute deferred reset once HTTP response has been sent */
+  if ((mMcp.PendingReset != McpResetNone) && (mMcp.ConnState == McpConnIdle)) {
+    if (mMcp.ResetCountdownTicks > 0) {
+      mMcp.ResetCountdownTicks--;
+    } else {
+      McpExecutePendingReset ();
+    }
   }
 }
 
@@ -707,6 +835,43 @@ STATIC ROCKCHIP_MCP_SERVER_PROTOCOL  mMcpProtocol = {
   McpProtoRestart
 };
 
+STATIC
+VOID
+McpInstallHiiPages (
+  VOID
+  )
+{
+  EFI_STATUS      Status;
+  EFI_HANDLE      DriverHandle = NULL;
+  EFI_HII_HANDLE  HiiHandle;
+
+  Status = gBS->InstallMultipleProtocolInterfaces (
+                  &DriverHandle,
+                  &gEfiDevicePathProtocolGuid,
+                  &mMcpVendorDevicePath,
+                  NULL
+                  );
+  if (EFI_ERROR (Status)) {
+    return;
+  }
+
+  HiiHandle = HiiAddPackages (
+                &gRockchipMcpServerFormSetGuid,
+                DriverHandle,
+                McpServerDxeStrings,
+                McpServerHiiBin,
+                NULL
+                );
+  if (HiiHandle == NULL) {
+    gBS->UninstallMultipleProtocolInterfaces (
+           DriverHandle,
+           &gEfiDevicePathProtocolGuid,
+           &mMcpVendorDevicePath,
+           NULL
+           );
+  }
+}
+
 EFI_STATUS
 EFIAPI
 McpServerDxeEntryPoint (
@@ -714,22 +879,51 @@ McpServerDxeEntryPoint (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  EFI_STATUS  Status;
+  EFI_STATUS                       Status;
+  MCP_SERVER_CONFIG_VARSTORE_DATA  Config;
+  UINTN                            ConfigSize;
 
   (VOID)SystemTable;
 
   ZeroMem (&mMcp, sizeof (mMcp));
   mMcp.Status.Revision = ROCKCHIP_MCP_SERVER_PROTOCOL_REVISION;
-  mMcp.Status.Enabled  = PcdGetBool (PcdMcpServerEnable);
-  mMcp.Status.Port     = PcdGet16 (PcdMcpServerPort);
-  if (mMcp.Status.Port == 0) {
-    mMcp.Status.Port = 8765;
+
+  ConfigSize = sizeof (Config);
+  Status = gRT->GetVariable (
+                  MCP_SERVER_CONFIG_VARIABLE_NAME,
+                  &gRockchipMcpServerFormSetGuid,
+                  NULL,
+                  &ConfigSize,
+                  &Config
+                  );
+  if (EFI_ERROR (Status) || (ConfigSize != sizeof (Config))) {
+    Config.Enabled  = PcdGetBool (PcdMcpServerEnable) ? 1 : 0;
+    Config.AutoDhcp = 1;
+    Config.Port     = PcdGet16 (PcdMcpServerPort);
+    if (Config.Port < 1024) {
+      Config.Port = 8765;
+    }
+
+    gRT->SetVariable (
+           MCP_SERVER_CONFIG_VARIABLE_NAME,
+           &gRockchipMcpServerFormSetGuid,
+           EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+           sizeof (Config),
+           &Config
+           );
   }
+
+  mMcp.Status.Enabled = (Config.Enabled != 0);
+  mMcp.AutoDhcp       = (Config.AutoDhcp != 0);
+  mMcp.Status.Port    = (Config.Port >= 1024) ? Config.Port : 8765;
+
+  McpInstallHiiPages ();
 
   mMcp.Status.State = mMcp.Status.Enabled ? McpServerStateWaitingNic : McpServerStateStopped;
   McpSetStatusMsg (mMcp.Status.Enabled ? "Waiting for network devices" : "Disabled");
 
-  mMcp.BackendCtx.Status = &mMcp.Status;
+  mMcp.BackendCtx.Status       = &mMcp.Status;
+  mMcp.BackendCtx.PendingReset = &mMcp.PendingReset;
   McpInitUefiBackendOps (&mMcp.BackendOps, &mMcp.BackendCtx);
 
   Status = gBS->CreateEvent (

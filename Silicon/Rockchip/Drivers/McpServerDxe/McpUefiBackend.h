@@ -15,8 +15,17 @@
 #include <Protocol/McpServer.h>
 #include "McpProtocol.h"
 
+typedef enum {
+  McpResetNone = 0,
+  McpResetCold,
+  McpResetWarm,
+  McpResetShutdown,
+  McpResetMaskrom
+} MCP_RESET_MODE;
+
 typedef struct {
   ROCKCHIP_MCP_SERVER_STATUS  *Status;
+  MCP_RESET_MODE              *PendingReset;
 } MCP_UEFI_BACKEND_CTX;
 
 VOID

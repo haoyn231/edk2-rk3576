@@ -42,7 +42,7 @@
 
 #define MCP_PROTOCOL_VERSION       "2025-03-26"
 #define MCP_SERVER_NAME            "edk2-rk3576-mcp"
-#define MCP_SERVER_VERSION         "0.1.0"
+#define MCP_SERVER_VERSION         "0.3.0"
 #define MCP_DEFAULT_SESSION_ID     "rk3576-uefi-session-1"
 #define MCP_MAX_REQUEST_BYTES      (32 * 1024)
 #define MCP_MAX_RESPONSE_BYTES     (64 * 1024)
@@ -136,8 +136,23 @@ typedef struct {
   bool (*GetVariable)(void *Ctx, const char *Name, const char *GuidStr, MCP_STRBUF *ResultText);
   bool (*SetVariable)(void *Ctx, const char *Name, const char *GuidStr, const char *HexData, uint32_t Attributes, MCP_STRBUF *ResultText);
   bool (*ListHiiSettings)(void *Ctx, uint32_t Limit, MCP_STRBUF *ResultText);
+  bool (*DescribeHiiForm)(void *Ctx, const char *GuidStr, MCP_STRBUF *ResultText);
   bool (*GetHiiConfig)(void *Ctx, const char *RequestStr, MCP_STRBUF *ResultText);
   bool (*SetHiiConfig)(void *Ctx, const char *ConfigStr, MCP_STRBUF *ResultText);
+  bool (*ResetSystem)(void *Ctx, const char *Mode, MCP_STRBUF *ResultText);
+  bool (*SetBootOrder)(void *Ctx, const char *OrderCsv, MCP_STRBUF *ResultText);
+  bool (*SetBootOptionState)(void *Ctx, int32_t BootNumber, int32_t ActiveTriState, bool DeleteOption, MCP_STRBUF *ResultText);
+  bool (*GetNetworkInfo)(void *Ctx, MCP_STRBUF *ResultText);
+  bool (*SetNetworkConfig)(void *Ctx, uint32_t NicIndex, const char *Mode, const char *Ip, const char *Netmask, const char *Gateway, MCP_STRBUF *ResultText);
+  bool (*SetTime)(void *Ctx, uint16_t Year, uint8_t Month, uint8_t Day, uint8_t Hour, uint8_t Minute, uint8_t Second, MCP_STRBUF *ResultText);
+  bool (*SetHiiValue)(void *Ctx, const char *VarName, const char *VarGuid, uint32_t Offset, uint32_t Size, uint64_t IntVal, bool HasString, const char *StrVal, MCP_STRBUF *ResultText);
+  bool (*GetSecureBootStatus)(void *Ctx, MCP_STRBUF *ResultText);
+  bool (*SetSecureBoot)(void *Ctx, int32_t EnableTriState, int32_t CustomModeTriState, bool EnrollDefaultKeys, MCP_STRBUF *ResultText);
+  bool (*GetDebugLog)(void *Ctx, uint32_t TailBytes, MCP_STRBUF *ResultText);
+  bool (*FactoryReset)(void *Ctx, bool Confirm, MCP_STRBUF *ResultText);
+  bool (*ListDevices)(void *Ctx, MCP_STRBUF *ResultText);
+  bool (*ListFiles)(void *Ctx, int32_t FsIndex, const char *Path, MCP_STRBUF *ResultText);
+  bool (*AddBootOption)(void *Ctx, uint32_t FsIndex, const char *FilePath, const char *Description, bool AppendToOrder, MCP_STRBUF *ResultText);
 } MCP_BACKEND_OPS;
 
 /**

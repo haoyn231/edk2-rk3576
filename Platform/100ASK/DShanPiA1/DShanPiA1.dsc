@@ -196,6 +196,8 @@
   gRockchipTokenSpaceGuid.PcdNetworkStackIpv4EnabledDefault|TRUE
   gRockchipTokenSpaceGuid.PcdMcpServerEnable|TRUE
   gRockchipTokenSpaceGuid.PcdMcpServerPort|8765
+  # Enter UEFI Setup UI by default on boot unless BootNext is set
+  gRockchipTokenSpaceGuid.PcdBootToSetupByDefault|TRUE
 
 ################################################################################
 [Components.common]

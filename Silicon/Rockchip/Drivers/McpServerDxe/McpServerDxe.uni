@@ -1,0 +1,36 @@
+/** @file
+ *
+ *  Localized strings for MCP Server UEFI Setup HII FormSet.
+ *
+ *  Copyright (c) 2026, edk2-rk3576 contributors.
+ *
+ *  SPDX-License-Identifier: BSD-2-Clause-Patent
+ *
+ **/
+
+#langdef en-US   "English"
+#langdef zh-Hans "Chinese (Simplified)"
+
+#string STR_MCP_FORM_SET_TITLE   #language en-US   "MCP Server Configuration"
+                                 #language zh-Hans "MCP 服务配置"
+
+#string STR_MCP_FORM_SET_HELP    #language en-US   "Configure the native UEFI Model Context Protocol (MCP) Streamable HTTP server."
+                                 #language zh-Hans "配置原生 UEFI MCP（Model Context Protocol）HTTP 服务。"
+
+#string STR_MCP_ENABLE_PROMPT    #language en-US   "Enable MCP Server"
+                                 #language zh-Hans "启用 MCP 服务"
+
+#string STR_MCP_ENABLE_HELP      #language en-US   "Start the UEFI HTTP/1.1 MCP server automatically once a network interface obtains an IPv4 address."
+                                 #language zh-Hans "在网卡获取 IPv4 地址后自动启动 UEFI HTTP/1.1 MCP 服务。"
+
+#string STR_MCP_AUTO_DHCP_PROMPT #language en-US   "Auto-Configure IPv4 via DHCP"
+                                 #language zh-Hans "自动通过 DHCP 获取 IPv4"
+
+#string STR_MCP_AUTO_DHCP_HELP   #language en-US   "Automatically request an IPv4 address via DHCP when no NIC has an IP configured."
+                                 #language zh-Hans "当网卡未配置 IP 时自动触发 DHCP 获取局域网地址。"
+
+#string STR_MCP_PORT_PROMPT      #language en-US   "MCP HTTP Listen Port"
+                                 #language zh-Hans "MCP HTTP 监听端口"
+
+#string STR_MCP_PORT_HELP        #language en-US   "TCP port for the MCP Streamable HTTP endpoint (/mcp and /health). Default is 8765."
+                                 #language zh-Hans "MCP Streamable HTTP 接口（/mcp 和 /health）的 TCP 监听端口，默认 8765。"

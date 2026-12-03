@@ -18,15 +18,19 @@
 
 [Sources]
   McpProtocol.h
-  McpProtocol.c
   McpUefiBackend.h
   McpUefiBackend.c
+  McpServerHii.h
+  McpServerHii.vfr
+  McpServerDxe.uni
   McpServerDxe.c
 
 [Packages]
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
   NetworkPkg/NetworkPkg.dec
+  OvmfPkg/OvmfPkg.dec
+  SecurityPkg/SecurityPkg.dec
   Silicon/Rockchip/RockchipPkg.dec
 
 [LibraryClasses]
@@ -35,10 +39,12 @@
   DebugLib
   DevicePathLib
   HiiLib
+  MemDebugLogLib
   MemoryAllocationLib
   NetLib
   PcdLib
   PrintLib
+  SecureBootVariableProvisionLib
   UefiBootManagerLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
@@ -46,18 +52,32 @@
   UefiRuntimeServicesTableLib
 
 [Protocols]
+  gEfiBlockIoProtocolGuid
+  gEfiDevicePathProtocolGuid
+  gEfiGraphicsOutputProtocolGuid
   gEfiHiiConfigRoutingProtocolGuid
   gEfiHiiDatabaseProtocolGuid
   gEfiIp4Config2ProtocolGuid
+  gEfiPciIoProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
   gEfiSmbiosProtocolGuid
   gEfiTcp4ProtocolGuid
   gEfiTcp4ServiceBindingProtocolGuid
+  gEfiUsbIoProtocolGuid
   gRockchipMcpServerProtocolGuid
 
 [Guids]
+  gEfiCustomModeEnableGuid
   gEfiEventExitBootServicesGuid
+  gEfiFileInfoGuid
+  gEfiFileSystemVolumeLabelInfoIdGuid
   gEfiGlobalVariableGuid
+  gEfiImageSecurityDatabaseGuid
+  gEfiSecureBootEnableDisableGuid
   gRockchipEventPlatformBmDevicesConnectedGuid
+  gRockchipFullResetRequestGuid
+  gRockchipMcpServerFormSetGuid
+  gRockchipResetTypeMaskromGuid
 
 [Pcd]
   gRockchipTokenSpaceGuid.PcdMcpServerEnable
@@ -68,3 +88,6 @@
 
 [Depex]
   TRUE
+
+[BuildOptions]
+  GCC:*_*_AARCH64_DLINK2_FLAGS = $(WORKSPACE)/Silicon/Rockchip/Drivers/McpServerDxe/Binaries/AARCH64/libmcp_server_rs.a

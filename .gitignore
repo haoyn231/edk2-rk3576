@@ -3,6 +3,7 @@
 /Conf/
 /out/
 /Silicon/Rockchip/Applications/PocketUiApp/target/
+/Silicon/Rockchip/Drivers/McpServerDxe/rust/target/
 
 # Upstream trees fetched by scripts/setup-host.sh
 /third_party/*

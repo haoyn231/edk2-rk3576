@@ -813,9 +813,14 @@ static const char  mToolsListJson[] =
      "\"attributes\":{\"type\":\"integer\",\"description\":\"UEFI variable attributes bitmask (default 7 = NV|BS|RT)\"}},"
      "\"required\":[\"name\"]}},"
   "{\"name\":\"uefi_list_hii_settings\","
-   "\"description\":\"List installed UEFI HII FormSets and exported HII configuration routing strings.\","
+   "\"description\":\"List installed UEFI HII FormSets (GUID and title).\","
    "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
      "\"limit\":{\"type\":\"integer\"}}}},"
+  "{\"name\":\"uefi_describe_hii_form\","
+   "\"description\":\"Parse a UEFI HII FormSet IFR package into readable settings, options, varstore info, and current values.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"guid\":{\"type\":\"string\",\"description\":\"FormSet GUID from uefi_list_hii_settings\"}},"
+     "\"required\":[\"guid\"]}},"
   "{\"name\":\"uefi_get_hii_config\","
    "\"description\":\"Extract HII configuration string using EFI_HII_CONFIG_ROUTING_PROTOCOL->ExtractConfig.\","
    "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
@@ -825,7 +830,90 @@ static const char  mToolsListJson[] =
    "\"description\":\"Apply HII configuration string using EFI_HII_CONFIG_ROUTING_PROTOCOL->RouteConfig.\","
    "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
      "\"configuration\":{\"type\":\"string\",\"description\":\"UEFI HII ConfigResp string\"}},"
-     "\"required\":[\"configuration\"]}}"
+     "\"required\":[\"configuration\"]}},"
+  "{\"name\":\"uefi_reset\","
+   "\"description\":\"Reset or power off the board: cold, warm, shutdown, or maskrom (Rockchip USB flashing mode).\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"mode\":{\"type\":\"string\",\"enum\":[\"cold\",\"warm\",\"shutdown\",\"maskrom\"],\"description\":\"Reset mode\"}},"
+     "\"required\":[\"mode\"]}},"
+  "{\"name\":\"uefi_set_boot_order\","
+   "\"description\":\"Set UEFI BootOrder from a comma-separated list of boot option numbers (e.g. '0,5,8,10').\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"order\":{\"type\":\"string\",\"description\":\"Comma-separated decimal boot option numbers\"}},"
+     "\"required\":[\"order\"]}},"
+  "{\"name\":\"uefi_set_boot_option_state\","
+   "\"description\":\"Enable/disable (active flag) or delete a UEFI Boot#### option.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"boot_number\":{\"type\":\"integer\",\"description\":\"Boot option number, e.g. 5 for Boot0005\"},"
+     "\"active\":{\"type\":\"boolean\",\"description\":\"Set LOAD_OPTION_ACTIVE flag\"},"
+     "\"delete\":{\"type\":\"boolean\",\"description\":\"If true, delete Boot#### and remove from BootOrder\"}},"
+     "\"required\":[\"boot_number\"]}},"
+  "{\"name\":\"uefi_get_network_info\","
+   "\"description\":\"List UEFI IPv4 network interfaces (MAC, policy, IP, netmask, gateway, MCP listener status).\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+  "{\"name\":\"uefi_set_network_config\","
+   "\"description\":\"Configure a UEFI NIC IPv4 interface to dhcp or static IPv4.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"nic_index\":{\"type\":\"integer\",\"description\":\"NIC index from uefi_get_network_info (default 0)\"},"
+     "\"mode\":{\"type\":\"string\",\"enum\":[\"dhcp\",\"static\"]},"
+     "\"ip\":{\"type\":\"string\",\"description\":\"Static IPv4 address (required for static)\"},"
+     "\"netmask\":{\"type\":\"string\",\"description\":\"Static subnet mask (default 255.255.255.0)\"},"
+     "\"gateway\":{\"type\":\"string\",\"description\":\"Optional default gateway IPv4\"}},"
+     "\"required\":[\"mode\"]}},"
+  "{\"name\":\"uefi_set_time\","
+   "\"description\":\"Set UEFI RTC clock (UTC).\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"year\":{\"type\":\"integer\"},"
+     "\"month\":{\"type\":\"integer\"},"
+     "\"day\":{\"type\":\"integer\"},"
+     "\"hour\":{\"type\":\"integer\"},"
+     "\"minute\":{\"type\":\"integer\"},"
+     "\"second\":{\"type\":\"integer\"}},"
+     "\"required\":[\"year\",\"month\",\"day\",\"hour\",\"minute\",\"second\"]}},"
+  "{\"name\":\"uefi_set_hii_value\","
+   "\"description\":\"Set a UEFI HII efivarstore field by variable name, GUID, byte offset, and integer or string value (use uefi_describe_hii_form first).\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"name\":{\"type\":\"string\",\"description\":\"varStore name from uefi_describe_hii_form\"},"
+     "\"guid\":{\"type\":\"string\",\"description\":\"varGuid from uefi_describe_hii_form\"},"
+     "\"offset\":{\"type\":\"integer\",\"description\":\"Byte offset within the varStore (default 0)\"},"
+     "\"size\":{\"type\":\"integer\",\"description\":\"Integer width in bytes: 1, 2, 4, or 8 (default 1)\"},"
+     "\"value\":{\"type\":\"integer\",\"description\":\"Integer value to write\"},"
+     "\"string_value\":{\"type\":\"string\",\"description\":\"UTF-8 string to write as UTF-16LE (for string HII fields)\"}},"
+     "\"required\":[\"name\",\"guid\"]}},"
+  "{\"name\":\"uefi_get_secure_boot_status\","
+   "\"description\":\"Get UEFI Secure Boot state (SecureBoot, SetupMode, AuditMode, DeployedMode, SecureBootEnable, CustomMode, and PK/KEK/db/dbx sizes).\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+  "{\"name\":\"uefi_set_secure_boot\","
+   "\"description\":\"Configure UEFI Secure Boot: enable/disable SecureBootEnable, toggle CustomMode, or enroll default PK/KEK/db/dbx keys.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"enable\":{\"type\":\"boolean\",\"description\":\"Enable or disable SecureBootEnable\"},"
+     "\"custom_mode\":{\"type\":\"boolean\",\"description\":\"Enable or disable CustomMode\"},"
+     "\"enroll_default_keys\":{\"type\":\"boolean\",\"description\":\"If true, enroll firmware default PK/KEK/db/dbx keys\"}}}},"
+  "{\"name\":\"uefi_get_debug_log\","
+   "\"description\":\"Read the tail of the UEFI 2MB circular memory debug log buffer.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"tail_bytes\":{\"type\":\"integer\",\"description\":\"Number of trailing bytes to return (default 8192, max 32768)\"}}}},"
+  "{\"name\":\"uefi_factory_reset\","
+   "\"description\":\"Erase all UEFI/platform NVRAM settings (Reset All Settings / F9) and schedule a cold reboot.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"confirm\":{\"type\":\"boolean\",\"description\":\"Must be true to perform factory reset\"}},"
+     "\"required\":[\"confirm\"]}},"
+  "{\"name\":\"uefi_list_devices\","
+   "\"description\":\"Enumerate UEFI detected hardware: GOP displays, BlockIo storage volumes, PCIe devices, and USB devices.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+  "{\"name\":\"uefi_list_files\","
+   "\"description\":\"List mounted UEFI FAT/ESP filesystems (when fs_index omitted) or directory entries inside a filesystem.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"fs_index\":{\"type\":\"integer\",\"description\":\"Filesystem index from uefi_list_files\"},"
+     "\"path\":{\"type\":\"string\",\"description\":\"Directory path using backslashes, default '\\\\'\"}}}},"
+  "{\"name\":\"uefi_add_boot_option\","
+   "\"description\":\"Add a new UEFI Boot#### option pointing to an .efi file on a mounted filesystem.\","
+   "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+     "\"fs_index\":{\"type\":\"integer\",\"description\":\"Filesystem index from uefi_list_files\"},"
+     "\"file_path\":{\"type\":\"string\",\"description\":\"EFI executable path, e.g. \\\\EFI\\\\BOOT\\\\BOOTAA64.EFI\"},"
+     "\"description\":{\"type\":\"string\",\"description\":\"Human-readable boot option title\"},"
+     "\"append_to_order\":{\"type\":\"boolean\",\"description\":\"Append to BootOrder (default true)\"}},"
+     "\"required\":[\"fs_index\",\"file_path\",\"description\"]}}"
   "]}";
 
 static void
@@ -938,6 +1026,16 @@ McpDispatchToolCall (
     Ok = (Ops->ListHiiSettings != NULL)
          ? Ops->ListHiiSettings (Ops->Context, (uint32_t)Limit, &ToolText)
          : false;
+  } else if (McpStrEq (ToolName, "uefi_describe_hii_form")) {
+    char  GuidStr[48];
+    if (!McpJsonExtractString (ArgsJson, ArgsLen, "guid", GuidStr, sizeof (GuidStr))) {
+      McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32602, "uefi_describe_hii_form requires arguments.guid");
+      return;
+    }
+
+    Ok = (Ops->DescribeHiiForm != NULL)
+         ? Ops->DescribeHiiForm (Ops->Context, GuidStr, &ToolText)
+         : false;
   } else if (McpStrEq (ToolName, "uefi_get_hii_config")) {
     char  ReqStr[512];
     if (!McpJsonExtractString (ArgsJson, ArgsLen, "request", ReqStr, sizeof (ReqStr))) {
@@ -957,6 +1055,180 @@ McpDispatchToolCall (
 
     Ok = (Ops->SetHiiConfig != NULL)
          ? Ops->SetHiiConfig (Ops->Context, CfgStr, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_reset")) {
+    char  Mode[32];
+    if (!McpJsonExtractString (ArgsJson, ArgsLen, "mode", Mode, sizeof (Mode))) {
+      McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32602, "uefi_reset requires arguments.mode");
+      return;
+    }
+
+    Ok = (Ops->ResetSystem != NULL)
+         ? Ops->ResetSystem (Ops->Context, Mode, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_set_boot_order")) {
+    char  OrderCsv[256];
+    if (!McpJsonExtractString (ArgsJson, ArgsLen, "order", OrderCsv, sizeof (OrderCsv))) {
+      McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32602, "uefi_set_boot_order requires arguments.order");
+      return;
+    }
+
+    Ok = (Ops->SetBootOrder != NULL)
+         ? Ops->SetBootOrder (Ops->Context, OrderCsv, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_set_boot_option_state")) {
+    int64_t  BootNum = -1;
+    bool     ActiveVal = false;
+    bool     DeleteVal = false;
+    int32_t  ActiveTri = -1;
+    if (!McpJsonExtractInt (ArgsJson, ArgsLen, "boot_number", &BootNum) || (BootNum < 0) || (BootNum > 0xFFFF)) {
+      McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32602, "uefi_set_boot_option_state requires valid arguments.boot_number");
+      return;
+    }
+
+    if (McpJsonExtractBool (ArgsJson, ArgsLen, "active", &ActiveVal)) {
+      ActiveTri = ActiveVal ? 1 : 0;
+    }
+
+    McpJsonExtractBool (ArgsJson, ArgsLen, "delete", &DeleteVal);
+    Ok = (Ops->SetBootOptionState != NULL)
+         ? Ops->SetBootOptionState (Ops->Context, (int32_t)BootNum, ActiveTri, DeleteVal, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_get_network_info")) {
+    Ok = (Ops->GetNetworkInfo != NULL)
+         ? Ops->GetNetworkInfo (Ops->Context, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_set_network_config")) {
+    int64_t  NicIndex = 0;
+    char     Mode[16];
+    char     Ip[32];
+    char     Mask[32];
+    char     Gw[32];
+    Ip[0]   = '\0';
+    Mask[0] = '\0';
+    Gw[0]   = '\0';
+    if (!McpJsonExtractString (ArgsJson, ArgsLen, "mode", Mode, sizeof (Mode))) {
+      McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32602, "uefi_set_network_config requires arguments.mode");
+      return;
+    }
+
+    McpJsonExtractInt (ArgsJson, ArgsLen, "nic_index", &NicIndex);
+    if (NicIndex < 0) {
+      NicIndex = 0;
+    }
+
+    McpJsonExtractString (ArgsJson, ArgsLen, "ip", Ip, sizeof (Ip));
+    McpJsonExtractString (ArgsJson, ArgsLen, "netmask", Mask, sizeof (Mask));
+    McpJsonExtractString (ArgsJson, ArgsLen, "gateway", Gw, sizeof (Gw));
+    Ok = (Ops->SetNetworkConfig != NULL)
+         ? Ops->SetNetworkConfig (Ops->Context, (uint32_t)NicIndex, Mode, Ip, Mask, Gw, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_set_time")) {
+    int64_t  Year = 0, Month = 0, Day = 0, Hour = 0, Minute = 0, Second = 0;
+    if (!McpJsonExtractInt (ArgsJson, ArgsLen, "year", &Year) ||
+        !McpJsonExtractInt (ArgsJson, ArgsLen, "month", &Month) ||
+        !McpJsonExtractInt (ArgsJson, ArgsLen, "day", &Day) ||
+        !McpJsonExtractInt (ArgsJson, ArgsLen, "hour", &Hour) ||
+        !McpJsonExtractInt (ArgsJson, ArgsLen, "minute", &Minute) ||
+        !McpJsonExtractInt (ArgsJson, ArgsLen, "second", &Second))
+    {
+      McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32602, "uefi_set_time requires year, month, day, hour, minute, second");
+      return;
+    }
+
+    Ok = (Ops->SetTime != NULL)
+         ? Ops->SetTime (Ops->Context, (uint16_t)Year, (uint8_t)Month, (uint8_t)Day, (uint8_t)Hour, (uint8_t)Minute, (uint8_t)Second, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_set_hii_value")) {
+    char     Name[128];
+    char     Guid[48];
+    char     StrVal[256];
+    int64_t  Offset = 0;
+    int64_t  Size   = 1;
+    int64_t  IntVal = 0;
+    bool     HasStr = false;
+    StrVal[0] = '\0';
+    if (!McpJsonExtractString (ArgsJson, ArgsLen, "name", Name, sizeof (Name)) ||
+        !McpJsonExtractString (ArgsJson, ArgsLen, "guid", Guid, sizeof (Guid)))
+    {
+      McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32602, "uefi_set_hii_value requires arguments.name and arguments.guid");
+      return;
+    }
+
+    McpJsonExtractInt (ArgsJson, ArgsLen, "offset", &Offset);
+    McpJsonExtractInt (ArgsJson, ArgsLen, "size", &Size);
+    McpJsonExtractInt (ArgsJson, ArgsLen, "value", &IntVal);
+    HasStr = McpJsonExtractString (ArgsJson, ArgsLen, "string_value", StrVal, sizeof (StrVal));
+    if (Offset < 0) {
+      Offset = 0;
+    }
+
+    if ((Size != 1) && (Size != 2) && (Size != 4) && (Size != 8)) {
+      Size = 1;
+    }
+
+    Ok = (Ops->SetHiiValue != NULL)
+         ? Ops->SetHiiValue (Ops->Context, Name, Guid, (uint32_t)Offset, (uint32_t)Size, (uint64_t)IntVal, HasStr, StrVal, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_get_secure_boot_status")) {
+    Ok = (Ops->GetSecureBootStatus != NULL) ? Ops->GetSecureBootStatus (Ops->Context, &ToolText) : false;
+  } else if (McpStrEq (ToolName, "uefi_set_secure_boot")) {
+    bool     EnableVal = false;
+    bool     CustomVal = false;
+    bool     EnrollDef = false;
+    int32_t  EnableTri = -1;
+    int32_t  CustomTri = -1;
+    if (McpJsonExtractBool (ArgsJson, ArgsLen, "enable", &EnableVal)) {
+      EnableTri = EnableVal ? 1 : 0;
+    }
+
+    if (McpJsonExtractBool (ArgsJson, ArgsLen, "custom_mode", &CustomVal)) {
+      CustomTri = CustomVal ? 1 : 0;
+    }
+
+    McpJsonExtractBool (ArgsJson, ArgsLen, "enroll_default_keys", &EnrollDef);
+    Ok = (Ops->SetSecureBoot != NULL)
+         ? Ops->SetSecureBoot (Ops->Context, EnableTri, CustomTri, EnrollDef, &ToolText)
+         : false;
+  } else if (McpStrEq (ToolName, "uefi_get_debug_log")) {
+    int64_t  TailBytes = 8192;
+    McpJsonExtractInt (ArgsJson, ArgsLen, "tail_bytes", &TailBytes);
+    if (TailBytes <= 0) {
+      TailBytes = 8192;
+    } else if (TailBytes > 32768) {
+      TailBytes = 32768;
+    }
+
+    Ok = (Ops->GetDebugLog != NULL) ? Ops->GetDebugLog (Ops->Context, (uint32_t)TailBytes, &ToolText) : false;
+  } else if (McpStrEq (ToolName, "uefi_factory_reset")) {
+    bool  Confirm = false;
+    McpJsonExtractBool (ArgsJson, ArgsLen, "confirm", &Confirm);
+    Ok = (Ops->FactoryReset != NULL) ? Ops->FactoryReset (Ops->Context, Confirm, &ToolText) : false;
+  } else if (McpStrEq (ToolName, "uefi_list_devices")) {
+    Ok = (Ops->ListDevices != NULL) ? Ops->ListDevices (Ops->Context, &ToolText) : false;
+  } else if (McpStrEq (ToolName, "uefi_list_files")) {
+    int64_t  FsIndex = -1;
+    char     Path[256];
+    Path[0] = '\0';
+    McpJsonExtractInt (ArgsJson, ArgsLen, "fs_index", &FsIndex);
+    McpJsonExtractString (ArgsJson, ArgsLen, "path", Path, sizeof (Path));
+    Ok = (Ops->ListFiles != NULL) ? Ops->ListFiles (Ops->Context, (int32_t)FsIndex, Path, &ToolText) : false;
+  } else if (McpStrEq (ToolName, "uefi_add_boot_option")) {
+    int64_t  FsIndex = -1;
+    char     FilePath[256];
+    char     Desc[128];
+    bool     AppendToOrder = true;
+    if (!McpJsonExtractInt (ArgsJson, ArgsLen, "fs_index", &FsIndex) || (FsIndex < 0) ||
+        !McpJsonExtractString (ArgsJson, ArgsLen, "file_path", FilePath, sizeof (FilePath)) ||
+        !McpJsonExtractString (ArgsJson, ArgsLen, "description", Desc, sizeof (Desc)))
+    {
+      McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32602, "uefi_add_boot_option requires fs_index, file_path, and description");
+      return;
+    }
+
+    McpJsonExtractBool (ArgsJson, ArgsLen, "append_to_order", &AppendToOrder);
+    Ok = (Ops->AddBootOption != NULL)
+         ? Ops->AddBootOption (Ops->Context, (uint32_t)FsIndex, FilePath, Desc, AppendToOrder, &ToolText)
          : false;
   } else {
     McpWriteJsonRpcError (JsonOut, IdRaw, IdLen, -32601, "Unknown MCP tool");

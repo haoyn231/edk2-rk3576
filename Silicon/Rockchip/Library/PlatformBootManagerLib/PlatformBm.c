@@ -1791,6 +1791,23 @@ PlatformBootManagerAfterConsole (
   PlatformWatchDefaultBootEntry ();
 
   //
+  // If configured to enter UEFI Setup UI by default, open the Setup front page
+  // unless BootNext was explicitly requested (e.g. by OS or MCP uefi_set_boot_next).
+  //
+  if (FixedPcdGetBool (PcdBootToSetupByDefault)) {
+    UINT16  BootNextVal;
+    UINTN   BootNextSize = sizeof (BootNextVal);
+    if (EFI_ERROR (gRT->GetVariable (EFI_BOOT_NEXT_VARIABLE_NAME, &gEfiGlobalVariableGuid, NULL, &BootNextSize, &BootNextVal))) {
+      EFI_BOOT_MANAGER_LOAD_OPTION  BootManagerMenu;
+      if (!EFI_ERROR (EfiBootManagerGetBootManagerMenu (&BootManagerMenu))) {
+        DEBUG ((DEBUG_INFO, "PlatformBm: PcdBootToSetupByDefault active, entering UEFI Setup UI\n"));
+        EfiBootManagerBoot (&BootManagerMenu);
+        EfiBootManagerFreeLoadOption (&BootManagerMenu);
+      }
+    }
+  }
+
+  //
   // With two systems or more, the picker (OsPicker.c) takes the place of
   // the countdown: it starts the choice, or the default, from here.
   //
